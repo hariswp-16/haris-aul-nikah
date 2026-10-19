@@ -215,6 +215,7 @@ textarea.finput{height:100px;padding:12px 14px;resize:none}
 /* success card */
 #successcard{display:none;margin:34px 20px 0;background:#cfe8d4;border-radius:14px;padding:22px 16px 18px;color:#1d6b31}
 #successcard.on{display:block}
+#rowJumlah.hide,#sJumlahRow.hide,#rsvpform.hide,#rsvpError.hide{display:none!important}
 #successcard h3{text-align:center;font-size:17.5px;font-weight:800;color:#17662e}
 #successcard .msg{text-align:center;font-size:13px;line-height:1.55;color:#3c7a4e;margin-top:12px}
 #successcard .inner{background:#e8f5ec;border-radius:10px;margin-top:18px;padding:16px 14px}
@@ -836,6 +837,7 @@ body.opened #bottombar{animation:barIn .9s .65s cubic-bezier(.22,1,.36,1) both}
         <div class="flabel"><label for="fucapan">Ucapan/Doa</label><span class="cnt" id="cntUcap">(0/500)</span></div>
         <textarea class="finput" id="fucapan" maxlength="500" placeholder="Tulis ucapan atau pesan Anda..."></textarea>
       </div>
+      <div id="rsvpError" class="hide" style="color:#ef4444;font-size:13px;margin:10px auto;text-align:center;max-width:320px;line-height:1.4;"></div>
       <button type="submit" class="konfirm" data-reveal="pop" style="--d:.3s">Konfirmasi</button>
     </form>
     <div id="successcard">
@@ -955,6 +957,8 @@ body.opened #bottombar{animation:barIn .9s .65s cubic-bezier(.22,1,.36,1) both}
 </div>
 
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
 <script>
 /* ========= IMAGES (embedded) ========= */
 // fallback: bila position:fixed/vh tidak didukung (viewer tertentu), cover tetap full-viewport & isi undangan disembunyikan
@@ -1117,9 +1121,29 @@ window.addEventListener('scroll',()=>{
   setActive(cur);
 },{passive:true});
 window.addEventListener('resize',()=>setActive($('#navind').style.left?'home':'home'));
-/* ========= RSVP ========= */
+/* ========= RSVP & SUPABASE INTEGRATION ========= */
 const MONTHS=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 const SEED=[];
+
+// Auto-fill nama tamu dari parameter URL (?to=Nama+Tamu)
+(function initGuestParam(){
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const guest = params.get('to');
+    if (guest && guest.trim()) {
+      const cleanGuest = guest.trim();
+      const dearB = document.querySelector('#cover .dear b');
+      if (dearB) dearB.textContent = cleanGuest;
+      const fNama = document.getElementById('fnama');
+      if (fNama) {
+        fNama.value = cleanGuest;
+        const cnt = document.getElementById('cntNama');
+        if (cnt) cnt.textContent = '(' + cleanGuest.length + '/100)';
+      }
+    }
+  } catch(e){}
+})();
+
 function wishes(){
   try{
     var raw = localStorage.getItem('wishes');
@@ -1136,10 +1160,25 @@ function wishes(){
     return [];
   }catch(e){ return []; }
 }
+
 function saveWishes(w){ try{ localStorage.setItem('wishes',JSON.stringify(w)); }catch(e){} }
-function renderWishes(){
-  const box=$('#wishlist'); box.innerHTML='';
-  wishes().forEach(w=>{
+
+function formatWishDate(val){
+  if(!val) return 'Baru saja';
+  try {
+    const d = new Date(val);
+    if(isNaN(d.getTime())) return val;
+    return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' pukul ' + pad(d.getHours()) + '.' + pad(d.getMinutes());
+  } catch(e){
+    return val;
+  }
+}
+
+function renderWishes(list){
+  const box=$('#wishlist'); if(!box) return;
+  box.innerHTML='';
+  const items = list || wishes();
+  items.forEach(w=>{
     const el=document.createElement('div'); el.className='witem';
     const ini=(w.n||'?').trim().slice(0,2).toUpperCase();
     el.innerHTML='<div class="av">'+ini+'</div><div class="wd"><b></b><div class="wdt"></div><p></p></div>';
@@ -1147,28 +1186,187 @@ function renderWishes(){
     box.appendChild(el);
   });
 }
+
+function prependSingleWish(w){
+  const box=$('#wishlist'); if(!box) return;
+  const firstItemName = box.querySelector('.witem b');
+  const firstItemMsg = box.querySelector('.witem p');
+  if(firstItemName && firstItemMsg && firstItemName.textContent === w.n && firstItemMsg.textContent === w.m){
+    return;
+  }
+  const el=document.createElement('div'); el.className='witem';
+  const ini=(w.n||'?').trim().slice(0,2).toUpperCase();
+  el.innerHTML='<div class="av">'+ini+'</div><div class="wd"><b></b><div class="wdt"></div><p></p></div>';
+  el.querySelector('b').textContent=w.n; el.querySelector('.wdt').textContent=w.d; el.querySelector('p').textContent=w.m||'';
+  box.prepend(el);
+}
+
+// Supabase client instance helper
+function getSupabaseClient(){
+  if(window._sbInstance) return window._sbInstance;
+  const cfg = window.SUPABASE_CONFIG || {};
+  if(window.supabase && cfg.url && cfg.anonKey && !cfg.url.includes('YOUR_SUPABASE_PROJECT_REF') && !cfg.anonKey.includes('YOUR_SUPABASE_ANON_KEY')){
+    try {
+      window._sbInstance = window.supabase.createClient(cfg.url, cfg.anonKey);
+      return window._sbInstance;
+    } catch(err){
+      console.warn('Gagal inisialisasi Supabase client:', err);
+    }
+  }
+  return null;
+}
+
+// Muat ucapan live dari database Supabase
+async function loadLiveWishes(){
+  const sb = getSupabaseClient();
+  if(!sb) return;
+  try {
+    const { data, error } = await sb
+      .from('rsvp')
+      .select('nama, ucapan, created_at, waktu_submit')
+      .not('ucapan', 'is', null)
+      .neq('ucapan', '')
+      .order('created_at', { ascending: false })
+      .limit(50);
+    if(error || !data || data.length === 0) return;
+    const liveList = data.map(item => ({
+      n: item.nama,
+      d: formatWishDate(item.created_at || item.waktu_submit),
+      m: item.ucapan
+    }));
+    renderWishes(liveList);
+    saveWishes(liveList);
+  } catch(e){}
+}
+
+// Subscribe ke Supabase Realtime agar ucapan tamu lain langsung muncul seketika secara live
+function subscribeLiveWishes(){
+  const sb = getSupabaseClient();
+  if(!sb) return;
+  try {
+    sb.channel('public-wishes-channel')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'rsvp' }, payload => {
+        const row = payload.new;
+        if(row && row.ucapan && row.ucapan.trim()){
+          const newWish = {
+            n: row.nama,
+            d: formatWishDate(row.created_at || row.waktu_submit),
+            m: row.ucapan
+          };
+          prependSingleWish(newWish);
+        }
+      })
+      .subscribe();
+  } catch(e){}
+}
+
 renderWishes();
+loadLiveWishes();
+subscribeLiveWishes();
+
 $('#fnama').addEventListener('input',e=>{$('#cntNama').textContent='('+e.target.value.length+'/100)';});
 $('#fucapan').addEventListener('input',e=>{$('#cntUcap').textContent='('+e.target.value.length+'/500)';});
 $('#fstatus').addEventListener('change',e=>{
   e.target.classList.toggle('placeholder',!e.target.value);
   $('#rowJumlah').classList.toggle('hide',e.target.value!=='Hadir');
 });
+
 function pad(n){return String(n).padStart(2,'0');}
-$('#rsvpform').addEventListener('submit',e=>{
+
+$('#rsvpform').addEventListener('submit', async e => {
   e.preventDefault();
-  const nama=$('#fnama').value.trim(), status=$('#fstatus').value, ucap=$('#fucapan').value.trim();
+  const errBox = $('#rsvpError');
+  if(errBox) { errBox.classList.add('hide'); errBox.textContent = ''; }
+
+  const nama = $('#fnama').value.trim();
+  const status = $('#fstatus').value;
+  const ucap = $('#fucapan').value.trim();
+  const jumlahVal = status === 'Hadir' ? (parseInt($('#fjumlah').value, 10) || 1) : 1;
+
   if(!nama){ $('#fnama').focus(); return; }
   if(!status){ $('#fstatus').focus(); return; }
-  const now=new Date();
-  const waktu=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate())+' '+pad(now.getHours())+':'+pad(now.getMinutes())+':'+pad(now.getSeconds());
-  const wdate=now.getDate()+' '+MONTHS[now.getMonth()]+' pukul '+pad(now.getHours())+'.'+pad(now.getMinutes());
-  $('#sNama').textContent=nama; $('#sStatus').textContent=status;
-  if(status==='Hadir'){ $('#sJumlahRow').classList.remove('hide'); $('#sJumlah').textContent=$('#fjumlah').value; }
-  else { $('#sJumlahRow').classList.add('hide'); }
-  $('#sUcap').textContent=ucap||'-'; $('#sWaktu').textContent=waktu;
-  $('#rsvpform').classList.add('hide'); $('#successcard').classList.add('on');
-  const w=wishes(); w.unshift({n:nama,d:wdate,m:ucap}); saveWishes(w); renderWishes();
+
+  const btn = $('#rsvpform .konfirm');
+  const origBtnText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Menyimpan...';
+
+  const now = new Date();
+  const waktu = now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate())+' '+pad(now.getHours())+':'+pad(now.getMinutes())+':'+pad(now.getSeconds());
+  const wdate = now.getDate()+' '+MONTHS[now.getMonth()]+' pukul '+pad(now.getHours())+'.'+pad(now.getMinutes());
+
+  const payload = {
+    nama: nama,
+    status: status,
+    jumlah: jumlahVal,
+    ucapan: ucap || null,
+    waktu_submit: waktu
+  };
+
+  let isSaved = false;
+  let saveErrorMessage = '';
+
+  const sb = getSupabaseClient();
+  if(sb) {
+    try {
+      const { error } = await sb.from('rsvp').insert([payload]);
+      if(error) {
+        saveErrorMessage = error.message || 'Gagal menyimpan ke database Supabase.';
+      } else {
+        isSaved = true;
+      }
+    } catch(err) {
+      saveErrorMessage = err.message || 'Koneksi jaringan ke server Supabase terputus.';
+    }
+  } else if (window.SUPABASE_MOCK) {
+    // Mode pengujian otomatis (mock test mode)
+    if(window._mockRsvpFail) {
+      saveErrorMessage = 'Koneksi jaringan gagal (simulasi pengujian).';
+    } else {
+      window._mockDb = window._mockDb || [];
+      window._mockDb.push({ id: 'mock-' + Date.now(), ...payload, created_at: new Date().toISOString() });
+      isSaved = true;
+    }
+  } else {
+    // Konfigurasi belum diisi
+    saveErrorMessage = 'Database Supabase belum terhubung. Silakan isi supabase-config.js dengan URL dan anonKey dari proyek Supabase Anda.';
+  }
+
+  // Jika gagal menyimpan secara online: jangan tampilkan success card!
+  if(!isSaved) {
+    btn.disabled = false;
+    btn.textContent = origBtnText;
+    if(errBox) {
+      errBox.textContent = '⚠️ ' + saveErrorMessage;
+      errBox.classList.remove('hide');
+    } else {
+      alert('⚠️ ' + saveErrorMessage);
+    }
+    return;
+  }
+
+  // Hanya jika benar-benar berhasil terkonfirmasi di database online:
+  $('#sNama').textContent = nama;
+  $('#sStatus').textContent = status;
+  if(status === 'Hadir'){
+    $('#sJumlahRow').classList.remove('hide');
+    $('#sJumlah').textContent = jumlahVal;
+  } else {
+    $('#sJumlahRow').classList.add('hide');
+  }
+  $('#sUcap').textContent = ucap || '-';
+  $('#sWaktu').textContent = waktu;
+
+  $('#rsvpform').classList.add('hide');
+  $('#successcard').classList.add('on');
+
+  if(ucap){
+    const newWish = { n: nama, d: wdate, m: ucap };
+    prependSingleWish(newWish);
+    const w = wishes();
+    w.unshift(newWish);
+    saveWishes(w);
+  }
 });
 /* ========= moments carousel ========= */
 (function(){

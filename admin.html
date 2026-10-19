@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Dashboard Admin RSVP — Haris &amp; Aul</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f12;
+      --card-bg: rgba(20, 27, 34, 0.85);
+      --card-border: rgba(255, 255, 255, 0.08);
+      --text: #f3f4f6;
+      --text-muted: #9ca3af;
+      --accent: #1ed760;
+      --accent-hover: #17b34e;
+      --accent-dim: rgba(30, 215, 96, 0.15);
+      --danger: #ef4444;
+      --danger-dim: rgba(239, 68, 68, 0.15);
+      --gold: #f59e0b;
+      --gold-dim: rgba(245, 158, 11, 0.15);
+      --font: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      max-width: 100vw;
+      overflow-x: hidden;
+    }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      min-height: 100vh;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      background-image: radial-gradient(circle at 10% 20%, rgba(30, 215, 96, 0.04) 0%, transparent 40%),
+                        radial-gradient(circle at 90% 80%, rgba(179, 51, 144, 0.04) 0%, transparent 40%);
+    }
+
+    /* Container */
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px 20px 60px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--card-border);
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .brand-logo {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #1ed760, #006778);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      color: #062b12;
+      font-size: 18px;
+      box-shadow: 0 4px 14px rgba(30, 215, 96, 0.25);
+      flex-shrink: 0;
+    }
+    .brand-title h1 {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+      color: #fff;
+    }
+    .brand-title p {
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+    .user-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .badge-admin {
+      background: var(--accent-dim);
+      color: var(--accent);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(30, 215, 96, 0.25);
+    }
+    .btn-logout {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      padding: 8px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .2s;
+    }
+    .btn-logout:hover {
+      background: var(--danger-dim);
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    /* Stats Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .stat-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 20px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+      position: relative;
+      overflow: hidden;
+    }
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; width: 4px; height: 100%;
+      background: var(--stat-color, var(--accent));
+    }
+    .stat-card.c-total { --stat-color: #3b82f6; }
+    .stat-card.c-hadir { --stat-color: #1ed760; }
+    .stat-card.c-tidak { --stat-color: #ef4444; }
+    .stat-card.c-pax { --stat-color: #f59e0b; }
+    .stat-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+    }
+    .stat-val {
+      font-size: 32px;
+      font-weight: 800;
+      color: #fff;
+      line-height: 1;
+    }
+    .stat-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    /* Controls Bar */
+    .controls {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 16px 20px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .search-box {
+      flex: 1;
+      min-width: 240px;
+      position: relative;
+    }
+    .search-box input {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 10px 14px 10px 38px;
+      color: #fff;
+      font-size: 13.5px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color .2s;
+    }
+    .search-box input:focus {
+      border-color: var(--accent);
+    }
+    .search-box svg {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 16px;
+      height: 16px;
+      fill: var(--text-muted);
+    }
+    .filter-tabs {
+      display: flex;
+      gap: 6px;
+      background: rgba(0, 0, 0, 0.35);
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid var(--card-border);
+    }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all .2s;
+      white-space: nowrap;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #062b12;
+      font-weight: 700;
+    }
+    .action-btns {
+      display: flex;
+      gap: 10px;
+    }
+    .btn-action {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--card-border);
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all .2s;
+      white-space: nowrap;
+    }
+    .btn-action:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+    .btn-action.btn-export {
+      background: var(--accent-dim);
+      border-color: rgba(30, 215, 96, 0.3);
+      color: var(--accent);
+    }
+    .btn-action.btn-export:hover {
+      background: var(--accent);
+      color: #062b12;
+    }
+
+    /* Table Container */
+    .table-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+    }
+    .table-wrap {
+      overflow-x: auto;
+      max-width: 100%;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 13.5px;
+    }
+    th {
+      background: rgba(0, 0, 0, 0.4);
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--card-border);
+      white-space: nowrap;
+    }
+    td {
+      padding: 16px 18px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      vertical-align: middle;
+    }
+    tr:hover td {
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .badge-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .badge-status.hadir {
+      background: var(--accent-dim);
+      color: var(--accent);
+      border: 1px solid rgba(30, 215, 96, 0.3);
+    }
+    .badge-status.tidak {
+      background: var(--danger-dim);
+      color: var(--danger);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+    .badge-pax {
+      display: inline-block;
+      padding: 2px 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 6px;
+      font-weight: 700;
+      color: #fff;
+      font-size: 12px;
+    }
+    .guest-name {
+      font-weight: 700;
+      color: #fff;
+    }
+    .guest-wish {
+      max-width: 320px;
+      color: var(--text);
+      font-size: 13px;
+      line-height: 1.45;
+      word-break: break-word;
+    }
+    .wish-empty {
+      color: rgba(255, 255, 255, 0.25);
+      font-style: italic;
+    }
+    .submit-time {
+      color: var(--text-muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .btn-del {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 6px;
+      border-radius: 6px;
+      transition: all .2s;
+    }
+    .btn-del:hover {
+      color: var(--danger);
+      background: var(--danger-dim);
+    }
+
+    /* Empty state */
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-muted);
+    }
+    .empty-state svg {
+      width: 48px;
+      height: 48px;
+      fill: rgba(255, 255, 255, 0.15);
+      margin-bottom: 14px;
+    }
+    .empty-state h3 {
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 4px;
+    }
+
+    /* Modal / Auth Card */
+    .auth-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.85);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 999;
+    }
+    .auth-card {
+      background: #141b22;
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+      padding: 36px 30px;
+      width: 100%;
+      max-width: 420px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+      text-align: center;
+    }
+    .auth-logo {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #1ed760, #006778);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      color: #062b12;
+      font-size: 24px;
+      margin: 0 auto 18px;
+      box-shadow: 0 8px 25px rgba(30, 215, 96, 0.3);
+    }
+    .auth-card h2 {
+      font-size: 22px;
+      font-weight: 800;
+      color: #fff;
+      margin-bottom: 6px;
+    }
+    .auth-card p {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 24px;
+    }
+    .auth-form {
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .form-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .form-group input {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      color: #fff;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color .2s;
+    }
+    .form-group input:focus {
+      border-color: var(--accent);
+    }
+    .btn-submit {
+      background: var(--accent);
+      color: #062b12;
+      border: none;
+      border-radius: 12px;
+      padding: 13px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      margin-top: 6px;
+      transition: all .2s;
+    }
+    .btn-submit:hover {
+      background: var(--accent-hover);
+      box-shadow: 0 4px 16px rgba(30, 215, 96, 0.3);
+    }
+    .btn-submit:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .alert-box {
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      margin-bottom: 14px;
+      display: none;
+    }
+    .alert-box.error {
+      background: var(--danger-dim);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      color: #fca5a5;
+      display: block;
+    }
+    .alert-box.info {
+      background: var(--accent-dim);
+      border: 1px solid rgba(30, 215, 96, 0.3);
+      color: #86efac;
+      display: block;
+    }
+
+    /* Modal dialog */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s;
+    }
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .modal-box {
+      background: #141b22;
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 26px 24px;
+      max-width: 380px;
+      width: 100%;
+      text-align: center;
+    }
+    .modal-box h4 {
+      font-size: 18px;
+      font-weight: 800;
+      color: #fff;
+      margin-bottom: 8px;
+    }
+    .modal-box p {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 22px;
+    }
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+    .modal-btn {
+      padding: 10px 20px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      border: none;
+    }
+    .modal-btn.cancel {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+    }
+    .modal-btn.confirm-del {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    /* Mobile Responsive */
+    @media (max-width: 768px) {
+      .container {
+        padding: 16px 12px 60px;
+      }
+      header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 14px;
+      }
+      .brand {
+        gap: 12px;
+      }
+      .brand-title h1 {
+        font-size: 17px;
+      }
+      .user-info {
+        width: 100%;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+      }
+      .stat-card {
+        padding: 14px 12px;
+      }
+      .stat-val {
+        font-size: 24px;
+      }
+      .controls {
+        padding: 14px 12px;
+        gap: 12px;
+      }
+      .search-box {
+        min-width: 100%;
+      }
+      .filter-tabs {
+        width: 100%;
+        overflow-x: auto;
+        white-space: nowrap;
+        padding: 4px;
+        -webkit-overflow-scrolling: touch;
+      }
+      .tab-btn {
+        flex-shrink: 0;
+        padding: 6px 10px;
+        font-size: 12px;
+      }
+      .action-btns {
+        width: 100%;
+        gap: 8px;
+      }
+      .action-btns .btn-action {
+        flex: 1;
+        justify-content: center;
+        padding: 8px 10px;
+        font-size: 12px;
+      }
+      .table-card {
+        background: transparent;
+        border: none;
+        box-shadow: none;
+      }
+      .table-wrap table, .table-wrap thead, .table-wrap tbody, .table-wrap th, .table-wrap td, .table-wrap tr {
+        display: block;
+      }
+      .table-wrap thead {
+        display: none;
+      }
+      .table-wrap tr {
+        background: var(--card-bg);
+        border: 1px solid var(--card-border);
+        border-radius: 14px;
+        padding: 14px 12px;
+        margin-bottom: 12px;
+      }
+      .table-wrap td {
+        padding: 5px 0;
+        border-bottom: none;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 13px;
+      }
+      .table-wrap td:first-child {
+        display: none;
+      }
+      .table-wrap td.col-wish {
+        display: block;
+        margin-top: 6px;
+        padding-top: 8px;
+        border-top: 1px dashed rgba(255, 255, 255, 0.06);
+      }
+      .table-wrap td.col-actions {
+        margin-top: 8px;
+        padding-top: 8px;
+        border-top: 1px solid rgba(255, 255, 255, 0.06);
+      }
+      .guest-wish {
+        max-width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- AUTH MODAL OVERLAY (Muncul jika belum login) -->
+  <div id="authOverlay" class="auth-overlay">
+    <div class="auth-card">
+      <div class="auth-logo">HA</div>
+      <h2>Portal Admin RSVP</h2>
+      <p>Khusus Mempelai Haris &amp; Aul untuk melihat seluruh konfirmasi kehadiran tamu.</p>
+
+      <div id="authAlert" class="alert-box"></div>
+
+      <form id="authForm" class="auth-form" onsubmit="handleLogin(event)">
+        <div class="form-group">
+          <label for="adminEmail">Email Admin</label>
+          <input type="email" id="adminEmail" placeholder="haris.aul@wedding.com" required autocomplete="email">
+        </div>
+        <div class="form-group">
+          <label for="adminPassword">Kata Sandi (Password)</label>
+          <input type="password" id="adminPassword" placeholder="••••••••" required autocomplete="current-password">
+        </div>
+        <button type="submit" id="btnLogin" class="btn-submit">Masuk ke Dashboard</button>
+      </form>
+
+      <div style="margin-top: 20px; font-size: 11.5px; color: var(--text-muted); line-height: 1.4;">
+        🔒 Dilindungi oleh Supabase Authentication &amp; Row Level Security (RLS).
+      </div>
+    </div>
+  </div>
+
+  <!-- DASHBOARD UTAMA (Hanya tampil setelah terautentikasi) -->
+  <div id="dashboardApp" class="container" style="display: none;">
+    <!-- Header -->
+    <header>
+      <div class="brand">
+        <div class="brand-logo">HA</div>
+        <div class="brand-title">
+          <h1>The Wedding of Haris &amp; Aul</h1>
+          <p>Dashboard Pengelolaan RSVP &amp; Buku Tamu Online</p>
+        </div>
+      </div>
+      <div class="user-info">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span class="badge-admin">Admin</span>
+          <span id="userEmailBadge" style="font-size: 12px; color: var(--text-muted); max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"></span>
+        </div>
+        <button onclick="handleLogout()" class="btn-logout">Keluar</button>
+      </div>
+    </header>
+
+    <!-- Stats Bar -->
+    <div class="stats-grid">
+      <div class="stat-card c-total">
+        <div class="stat-label">Total Konfirmasi</div>
+        <div class="stat-val" id="statTotal">0</div>
+        <div class="stat-sub">Semua respon tamu masuk</div>
+      </div>
+      <div class="stat-card c-hadir">
+        <div class="stat-label">Tamu Hadir</div>
+        <div class="stat-val" id="statHadir">0</div>
+        <div class="stat-sub" id="statHadirPct">0% dari total respon</div>
+      </div>
+      <div class="stat-card c-tidak">
+        <div class="stat-label">Tidak Hadir</div>
+        <div class="stat-val" id="statTidak">0</div>
+        <div class="stat-sub" id="statTidakPct">0% berhalangan hadir</div>
+      </div>
+      <div class="stat-card c-pax">
+        <div class="stat-label">Estimasi Pax Hadir</div>
+        <div class="stat-val" id="statPax">0</div>
+        <div class="stat-sub">Total porsi katering tamu</div>
+      </div>
+    </div>
+
+    <!-- Controls Toolbar -->
+    <div class="controls">
+      <div class="search-box">
+        <svg viewBox="0 0 24 24"><path d="M21.71 20.29l-5.4-5.4A8.93 8.93 0 0018 10a9 9 0 10-9 9 8.93 8.93 0 004.89-1.69l5.4 5.4a1 1 0 001.42 0 1 1 0 000-1.42zM4 10a6 6 0 116 6 6 6 0 01-6-6z"/></svg>
+        <input type="text" id="searchInput" placeholder="Cari berdasarkan nama tamu atau ucapan..." oninput="handleSearch(this.value)">
+      </div>
+
+      <div class="filter-tabs">
+        <button class="tab-btn active" onclick="setFilter('semua')">Semua (<span id="cntSemua">0</span>)</button>
+        <button class="tab-btn" onclick="setFilter('hadir')">Hadir (<span id="cntHadir">0</span>)</button>
+        <button class="tab-btn" onclick="setFilter('tidak')">Tidak Hadir (<span id="cntTidak">0</span>)</button>
+        <button class="tab-btn" onclick="setFilter('ucapan')">Ada Ucapan</button>
+      </div>
+
+      <div class="action-btns">
+        <button class="btn-action" onclick="fetchRSVP(true)" title="Perbarui data">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+          Segarkan
+        </button>
+        <button class="btn-action btn-export" onclick="exportCSV()" title="Unduh rekap ke format Excel / CSV">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+          Ekspor CSV
+        </button>
+      </div>
+    </div>
+
+    <!-- Table Card -->
+    <div class="table-card">
+      <div class="table-wrap">
+        <table id="rsvpTable">
+          <thead>
+            <tr>
+              <th style="width: 50px;">#</th>
+              <th>Nama Tamu</th>
+              <th>Status Kehadiran</th>
+              <th>Jumlah Tamu</th>
+              <th>Ucapan &amp; Doa Restu</th>
+              <th>Waktu Kirim</th>
+              <th style="text-align: right;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="rsvpBody">
+            <!-- Data baris dimuat via JavaScript -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Empty state -->
+      <div id="emptyState" class="empty-state" style="display: none;">
+        <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+        <h3>Belum Ada Data RSVP</h3>
+        <p>Data tamu yang mengisi formulir konfirmasi akan otomatis tampil di sini secara real-time.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL KONFIRMASI HAPUS -->
+  <div id="modalDelete" class="modal-overlay">
+    <div class="modal-box">
+      <h4>Hapus Data RSVP?</h4>
+      <p id="delTargetText">Apakah Anda yakin ingin menghapus data RSVP ini secara permanen dari database?</p>
+      <div class="modal-actions">
+        <button class="modal-btn cancel" onclick="closeDelModal()">Batal</button>
+        <button class="modal-btn confirm-del" id="btnConfirmDelete">Ya, Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let supabaseClient = null;
+    let rsvpData = [];
+    let currentFilter = 'semua';
+    let searchQuery = '';
+    let deleteTargetId = null;
+
+    // Inisialisasi Supabase
+    function initSupabase() {
+      const config = window.SUPABASE_CONFIG || {};
+      const url = config.url;
+      const key = config.anonKey;
+
+      if (!url || !key || url.includes('YOUR_SUPABASE_PROJECT_REF') || key.includes('YOUR_SUPABASE_ANON_KEY')) {
+        showAuthAlert('Konfigurasi Supabase belum diisi. Silakan isi Project URL & anonKey di berkas supabase-config.js terlebih dahulu.', 'error');
+        return null;
+      }
+
+      if (!supabaseClient && window.supabase) {
+        supabaseClient = window.supabase.createClient(url, key);
+      }
+      return supabaseClient;
+    }
+
+    // Cek Sesi Saat Halaman Dibuka
+    async function checkAuthSession() {
+      const client = initSupabase();
+      if (!client) return;
+
+      try {
+        const { data: { session }, error } = await client.auth.getSession();
+        if (session && session.user) {
+          showDashboard(session.user);
+        } else {
+          showLoginModal();
+        }
+      } catch (err) {
+        showLoginModal();
+      }
+    }
+
+    function showLoginModal() {
+      document.getElementById('authOverlay').style.display = 'flex';
+      document.getElementById('dashboardApp').style.display = 'none';
+    }
+
+    function showDashboard(user) {
+      document.getElementById('authOverlay').style.display = 'none';
+      document.getElementById('dashboardApp').style.display = 'block';
+      document.getElementById('userEmailBadge').textContent = user.email || 'Admin';
+      fetchRSVP();
+      subscribeRealtime();
+    }
+
+    function showAuthAlert(msg, type = 'error') {
+      const el = document.getElementById('authAlert');
+      el.className = 'alert-box ' + type;
+      el.textContent = msg;
+      el.style.display = 'block';
+    }
+
+    // Handle Login
+    async function handleLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('adminEmail').value.trim();
+      const password = document.getElementById('adminPassword').value;
+      const btn = document.getElementById('btnLogin');
+
+      const client = initSupabase();
+      if (!client) return;
+
+      btn.disabled = true;
+      btn.textContent = 'Memverifikasi...';
+      document.getElementById('authAlert').style.display = 'none';
+
+      try {
+        const { data, error } = await client.auth.signInWithPassword({ email, password });
+        if (error) {
+          showAuthAlert(error.message === 'Invalid login credentials' ? 'Email atau kata sandi tidak sesuai. Silakan periksa kembali akun admin Anda di Supabase.' : error.message, 'error');
+          btn.disabled = false;
+          btn.textContent = 'Masuk ke Dashboard';
+          return;
+        }
+
+        if (data.user) {
+          showDashboard(data.user);
+        }
+      } catch (err) {
+        showAuthAlert('Terjadi kesalahan koneksi ke server Supabase: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Masuk ke Dashboard';
+      }
+    }
+
+    // Handle Logout
+    async function handleLogout() {
+      const client = initSupabase();
+      if (client) {
+        await client.auth.signOut();
+      }
+      rsvpData = [];
+      showLoginModal();
+    }
+
+    // Fetch RSVP dari Supabase
+    async function fetchRSVP(showFeedback = false) {
+      const client = initSupabase();
+      if (!client) return;
+
+      try {
+        const { data, error } = await client
+          .from('rsvp')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        if (error) {
+          console.error('Gagal mengambil data RSVP:', error);
+          if (showFeedback) alert('Gagal memuat data: ' + error.message);
+          return;
+        }
+
+        rsvpData = data || [];
+        updateStats();
+        renderTable();
+      } catch (err) {
+        console.error('Network error fetchRSVP:', err);
+      }
+    }
+
+    // Realtime Supabase Channel
+    function subscribeRealtime() {
+      const client = initSupabase();
+      if (!client) return;
+
+      try {
+        client
+          .channel('rsvp-admin-realtime')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'rsvp' }, (payload) => {
+            fetchRSVP();
+          })
+          .subscribe();
+      } catch(e) {}
+    }
+
+    // Update Statistik
+    function updateStats() {
+      const total = rsvpData.length;
+      const hadirList = rsvpData.filter(d => d.status === 'Hadir');
+      const tidakList = rsvpData.filter(d => d.status === 'Tidak Hadir');
+      const hadirCount = hadirList.length;
+      const tidakCount = tidakList.length;
+
+      const totalPax = hadirList.reduce((acc, curr) => acc + (parseInt(curr.jumlah, 10) || 1), 0);
+
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statHadir').textContent = hadirCount;
+      document.getElementById('statTidak').textContent = tidakCount;
+      document.getElementById('statPax').textContent = totalPax;
+
+      document.getElementById('cntSemua').textContent = total;
+      document.getElementById('cntHadir').textContent = hadirCount;
+      document.getElementById('cntTidak').textContent = tidakCount;
+
+      const hadirPct = total > 0 ? Math.round((hadirCount / total) * 100) : 0;
+      const tidakPct = total > 0 ? Math.round((tidakCount / total) * 100) : 0;
+      document.getElementById('statHadirPct').textContent = hadirPct + '% dari total respon';
+      document.getElementById('statTidakPct').textContent = tidakPct + '% berhalangan hadir';
+    }
+
+    // Filter & Search
+    function setFilter(f) {
+      currentFilter = f;
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+      const activeBtn = Array.from(document.querySelectorAll('.tab-btn')).find(b => b.textContent.toLowerCase().includes(f));
+      if (activeBtn) activeBtn.classList.add('active');
+      renderTable();
+    }
+
+    function handleSearch(val) {
+      searchQuery = val.trim().toLowerCase();
+      renderTable();
+    }
+
+    // Render Table
+    function renderTable() {
+      const tbody = document.getElementById('rsvpBody');
+      const emptyState = document.getElementById('emptyState');
+      tbody.innerHTML = '';
+
+      let filtered = rsvpData.filter(item => {
+        if (currentFilter === 'hadir' && item.status !== 'Hadir') return false;
+        if (currentFilter === 'tidak' && item.status !== 'Tidak Hadir') return false;
+        if (currentFilter === 'ucapan' && (!item.ucapan || item.ucapan.trim() === '')) return false;
+
+        if (searchQuery) {
+          const nameMatch = (item.nama || '').toLowerCase().includes(searchQuery);
+          const wishMatch = (item.ucapan || '').toLowerCase().includes(searchQuery);
+          if (!nameMatch && !wishMatch) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        emptyState.style.display = 'block';
+        return;
+      } else {
+        emptyState.style.display = 'none';
+      }
+
+      filtered.forEach((row, idx) => {
+        const tr = document.createElement('tr');
+        const isHadir = row.status === 'Hadir';
+        const formattedDate = formatDateTime(row.created_at || row.waktu_submit);
+
+        tr.innerHTML = `
+          <td style="color: var(--text-muted); font-size: 12px;">${idx + 1}</td>
+          <td>
+            <div class="guest-name">${escapeHtml(row.nama || '-')}</div>
+          </td>
+          <td>
+            <span class="badge-status ${isHadir ? 'hadir' : 'tidak'}">
+              <span style="font-size: 8px;">●</span> ${isHadir ? 'Hadir' : 'Tidak Hadir'}
+            </span>
+          </td>
+          <td>
+            ${isHadir ? `<span class="badge-pax">${row.jumlah || 1} Orang</span>` : '<span style="color: var(--text-muted);">-</span>'}
+          </td>
+          <td class="col-wish">
+            <div class="guest-wish">${row.ucapan && row.ucapan.trim() ? escapeHtml(row.ucapan) : '<span class="wish-empty">- Tidak menulis ucapan -</span>'}</div>
+          </td>
+          <td>
+            <span class="submit-time">${formattedDate}</span>
+          </td>
+          <td class="col-actions" style="text-align: right;">
+            <button class="btn-del" onclick="promptDelete('${row.id}', '${escapeHtml(row.nama || 'tamu')}')" title="Hapus RSVP">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // Modal Delete
+    function promptDelete(id, name) {
+      deleteTargetId = id;
+      document.getElementById('delTargetText').textContent = `Apakah Anda yakin ingin menghapus konfirmasi RSVP dari "${name}"?`;
+      document.getElementById('modalDelete').classList.add('active');
+    }
+
+    function closeDelModal() {
+      deleteTargetId = null;
+      document.getElementById('modalDelete').classList.remove('active');
+    }
+
+    document.getElementById('btnConfirmDelete').addEventListener('click', async () => {
+      if (!deleteTargetId) return;
+      const client = initSupabase();
+      if (!client) return;
+
+      const btn = document.getElementById('btnConfirmDelete');
+      btn.disabled = true;
+      btn.textContent = 'Menghapus...';
+
+      try {
+        const { error } = await client.from('rsvp').delete().eq('id', deleteTargetId);
+        if (error) {
+          alert('Gagal menghapus data: ' + error.message);
+        } else {
+          closeDelModal();
+          fetchRSVP();
+        }
+      } catch (err) {
+        alert('Terjadi kesalahan: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Ya, Hapus';
+      }
+    });
+
+    // Ekspor CSV
+    function exportCSV() {
+      if (rsvpData.length === 0) {
+        alert('Belum ada data RSVP untuk diekspor.');
+        return;
+      }
+
+      const headers = ['No', 'ID', 'Waktu Submit', 'Nama Tamu', 'Status Kehadiran', 'Jumlah Tamu', 'Ucapan / Pesan'];
+      const rows = rsvpData.map((item, idx) => [
+        idx + 1,
+        item.id,
+        formatDateTime(item.created_at || item.waktu_submit),
+        `"${(item.nama || '').replace(/"/g, '""')}"`,
+        item.status,
+        item.status === 'Hadir' ? (item.jumlah || 1) : 0,
+        `"${(item.ucapan || '').replace(/"/g, '""')}"`
+      ]);
+
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const today = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `rekap-rsvp-haris-aul-${today}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // Helper Format Tanggal
+    function formatDateTime(val) {
+      if (!val) return '-';
+      try {
+        const d = new Date(val);
+        if (isNaN(d.getTime())) return val;
+        const options = {
+          day: 'numeric', month: 'short', year: 'numeric',
+          hour: '2-digit', minute: '2-digit', hour12: false
+        };
+        return d.toLocaleDateString('id-ID', options);
+      } catch (e) {
+        return val;
+      }
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // Jalankan pengecekan auth saat halaman siap
+    window.addEventListener('DOMContentLoaded', checkAuthSession);
+  </script>
+</body>
+</html>

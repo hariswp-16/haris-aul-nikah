@@ -819,11 +819,18 @@
     let searchQuery = '';
     let deleteTargetId = null;
 
-    // Inisialisasi Supabase
+    // Inisialisasi Supabase dengan sanitasi URL otomatis
     function initSupabase() {
       const config = window.SUPABASE_CONFIG || {};
-      const url = config.url;
+      let url = config.url;
       const key = config.anonKey;
+
+      // Sanitasi otomatis: jika URL memiliki akhiran /rest/v1 atau trailing slash, pangkas otomatis
+      if (url) {
+        url = url.trim().replace(/\/+$/, '');
+        url = url.replace(/\/(rest|auth|storage|realtime|functions|graphql)(\/v\d+.*)?$/i, '');
+        url = url.replace(/\/+$/, '');
+      }
 
       if (!url || !key || url.includes('YOUR_SUPABASE_PROJECT_REF') || key.includes('YOUR_SUPABASE_ANON_KEY')) {
         showAuthAlert('Konfigurasi Supabase belum diisi. Silakan isi Project URL & anonKey di berkas supabase-config.js terlebih dahulu.', 'error');

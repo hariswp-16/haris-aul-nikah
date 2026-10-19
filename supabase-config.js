@@ -1,17 +1,16 @@
 // ============================================================================
 // KONFIGURASI SUPABASE - UNDANGAN PERNIKAHAN HARIS & AUL
 // ============================================================================
-// Petunjuk:
-// 1. Buka dashboard Supabase Anda: https://supabase.com/dashboard
-// 2. Pilih Project Anda -> Buka menu "Project Settings" (ikon gerigi) -> "API"
-// 3. Salin "Project URL" dan masukkan ke nilai `url` di bawah ini.
-// 4. Salin "Project API Keys" bagian `anon` / `public` dan masukkan ke `anonKey`.
+// CATATAN PENTING:
+// Project URL harus berbentuk: https://<project-ref>.supabase.co
+// JANGAN sertakan "/rest/v1/" di bagian belakang karena supabase-js akan
+// menambahkan rute endpoint API dan Auth secara otomatis.
 // ============================================================================
 
 window.SUPABASE_CONFIG = {
-  // Ganti dengan Project URL Supabase Anda, contoh: "https://xyzcompany.supabase.co"
-  url: "https://cossvxrtbjyokfeyhhpi.supabase.co/rest/v1/",
+  // Project Base URL (tanpa /rest/v1 di belakangnya)
+  url: "https://cossvxrtbjyokfeyhhpi.supabase.co",
 
-  // Ganti dengan anon / public API key Supabase Anda (bukan service_role!)
+  // anon / public API key Supabase (bukan service_role)
   anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNvc3N2eHJ0Ymp5b2tmZXloaHBpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI0MTY2NjYsImV4cCI6MjEwNzk5MjY2Nn0.OFpSh7iEKS1VTx47hreJ9UVGSa4whYlLgUTdW_cDXvc"
 };

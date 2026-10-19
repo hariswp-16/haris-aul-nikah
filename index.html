@@ -1201,13 +1201,23 @@ function prependSingleWish(w){
   box.prepend(el);
 }
 
-// Supabase client instance helper
+// Supabase client instance helper dengan sanitasi URL otomatis
 function getSupabaseClient(){
   if(window._sbInstance) return window._sbInstance;
   const cfg = window.SUPABASE_CONFIG || {};
-  if(window.supabase && cfg.url && cfg.anonKey && !cfg.url.includes('YOUR_SUPABASE_PROJECT_REF') && !cfg.anonKey.includes('YOUR_SUPABASE_ANON_KEY')){
+  let url = cfg.url;
+  const key = cfg.anonKey;
+
+  // Sanitasi otomatis: jika URL memiliki akhiran /rest/v1 atau trailing slash, pangkas otomatis
+  if (url) {
+    url = url.trim().replace(/\/+$/, '');
+    url = url.replace(/\/(rest|auth|storage|realtime|functions|graphql)(\/v\d+.*)?$/i, '');
+    url = url.replace(/\/+$/, '');
+  }
+
+  if(window.supabase && url && key && !url.includes('YOUR_SUPABASE_PROJECT_REF') && !key.includes('YOUR_SUPABASE_ANON_KEY')){
     try {
-      window._sbInstance = window.supabase.createClient(cfg.url, cfg.anonKey);
+      window._sbInstance = window.supabase.createClient(url, key);
       return window._sbInstance;
     } catch(err){
       console.warn('Gagal inisialisasi Supabase client:', err);

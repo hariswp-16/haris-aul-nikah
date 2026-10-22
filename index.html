@@ -223,12 +223,11 @@ textarea.finput{height:100px;padding:12px 14px;resize:none}
 #successcard .f{margin-top:14px}
 #successcard .f b{display:block;font-size:13.5px;font-weight:800;color:#17662e}
 #successcard .f span{display:block;font-size:13.5px;color:#4a8a5c;margin-top:4px}
-/* wishes list - scrolling container (max 4 comments visible) */
+/* wishes list - scrolling container (maksimal 2 komentar terlihat) */
 #wishlist{
-  padding:24px 20px 10px;
-  max-height:480px;
+  padding:20px 20px 10px;
+  max-height:280px;
   overflow-y:auto;
-  overscroll-behavior-y:contain;
   -webkit-overflow-scrolling:touch;
   scrollbar-width:thin;
   scrollbar-color:rgba(255,255,255,.22) rgba(255,255,255,.03);
@@ -1202,19 +1201,19 @@ function updateWishlistMaxHeight(){
   const box = $('#wishlist');
   if(!box) return;
   const items = box.querySelectorAll('.witem');
-  if(items.length <= 4){
+  if(items.length <= 2){
     box.style.maxHeight = 'none';
     return;
   }
-  const padTop = parseFloat(window.getComputedStyle(box).paddingTop) || 24;
+  const padTop = parseFloat(window.getComputedStyle(box).paddingTop) || 20;
   const padBot = parseFloat(window.getComputedStyle(box).paddingBottom) || 10;
   let h = 0;
-  for(let i = 0; i < 4 && i < items.length; i++){
+  for(let i = 0; i < 2 && i < items.length; i++){
     h += items[i].offsetHeight;
   }
-  const exact4H = padTop + h + padBot + 2;
-  const vhCap = Math.round(window.innerHeight * 0.70);
-  box.style.maxHeight = Math.min(exact4H, Math.max(380, vhCap)) + 'px';
+  const exact2H = padTop + h + padBot + 2;
+  const vhCap = Math.round(window.innerHeight * 0.42);
+  box.style.maxHeight = Math.min(exact2H, Math.max(240, vhCap)) + 'px';
 }
 
 window.addEventListener('resize', function(){

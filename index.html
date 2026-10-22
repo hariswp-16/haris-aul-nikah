@@ -223,13 +223,37 @@ textarea.finput{height:100px;padding:12px 14px;resize:none}
 #successcard .f{margin-top:14px}
 #successcard .f b{display:block;font-size:13.5px;font-weight:800;color:#17662e}
 #successcard .f span{display:block;font-size:13.5px;color:#4a8a5c;margin-top:4px}
-/* wishes list */
-#wishlist{padding:30px 20px 0}
+/* wishes list - scrolling container (max 4 comments visible) */
+#wishlist{
+  padding:24px 20px 10px;
+  max-height:480px;
+  overflow-y:auto;
+  overscroll-behavior-y:contain;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;
+  scrollbar-color:rgba(255,255,255,.22) rgba(255,255,255,.03);
+}
+#wishlist::-webkit-scrollbar{
+  width:5px;
+}
+#wishlist::-webkit-scrollbar-track{
+  background:rgba(255,255,255,.03);
+  border-radius:4px;
+}
+#wishlist::-webkit-scrollbar-thumb{
+  background:rgba(255,255,255,.22);
+  border-radius:4px;
+}
+#wishlist::-webkit-scrollbar-thumb:hover{
+  background:rgba(30,215,96,.6);
+}
 .witem{display:flex;gap:13px;padding:14px 0;border-bottom:1px solid #23282e}
+.witem:last-child{border-bottom:none}
 .witem .av{width:38px;height:38px;border-radius:50%;background:#e8eaed;color:#5f6368;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
-.witem .wd b{font-family:var(--serif);font-size:16.5px;font-weight:700}
+.witem .wd{min-width:0;flex:1}
+.witem .wd b{font-family:var(--serif);font-size:16.5px;font-weight:700;word-break:break-word}
 .witem .wd .wdt{font-family:var(--serif);font-size:9.5px;color:#8a8f96;margin-top:3px}
-.witem .wd p{font-family:var(--serif);font-size:14px;color:#e3e5e8;margin-top:9px;line-height:1.45;white-space:pre-wrap}
+.witem .wd p{font-family:var(--serif);font-size:14px;color:#e3e5e8;margin-top:9px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
 /* ============ MOMENTS GALLERY ============ */
 #gallery{background:#050505;padding:36px 0 38px;position:relative;overflow:hidden}
 .moments-sub{padding:0 12px 16px;font-family:'Milky Matcha',cursive;font-size:clamp(11.5px,3.4vw,16.5px);line-height:1.35;color:rgba(255,255,255,.95);letter-spacing:-.2px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1174,6 +1198,30 @@ function formatWishDate(val){
   }
 }
 
+function updateWishlistMaxHeight(){
+  const box = $('#wishlist');
+  if(!box) return;
+  const items = box.querySelectorAll('.witem');
+  if(items.length <= 4){
+    box.style.maxHeight = 'none';
+    return;
+  }
+  const padTop = parseFloat(window.getComputedStyle(box).paddingTop) || 24;
+  const padBot = parseFloat(window.getComputedStyle(box).paddingBottom) || 10;
+  let h = 0;
+  for(let i = 0; i < 4 && i < items.length; i++){
+    h += items[i].offsetHeight;
+  }
+  const exact4H = padTop + h + padBot + 2;
+  const vhCap = Math.round(window.innerHeight * 0.70);
+  box.style.maxHeight = Math.min(exact4H, Math.max(380, vhCap)) + 'px';
+}
+
+window.addEventListener('resize', function(){
+  if(window._wResizeTimer) clearTimeout(window._wResizeTimer);
+  window._wResizeTimer = setTimeout(updateWishlistMaxHeight, 150);
+}, { passive: true });
+
 function renderWishes(list){
   const box=$('#wishlist'); if(!box) return;
   box.innerHTML='';
@@ -1185,6 +1233,7 @@ function renderWishes(list){
     el.querySelector('b').textContent=w.n; el.querySelector('.wdt').textContent=w.d; el.querySelector('p').textContent=w.m||'';
     box.appendChild(el);
   });
+  updateWishlistMaxHeight();
 }
 
 function prependSingleWish(w){
@@ -1199,6 +1248,8 @@ function prependSingleWish(w){
   el.innerHTML='<div class="av">'+ini+'</div><div class="wd"><b></b><div class="wdt"></div><p></p></div>';
   el.querySelector('b').textContent=w.n; el.querySelector('.wdt').textContent=w.d; el.querySelector('p').textContent=w.m||'';
   box.prepend(el);
+  updateWishlistMaxHeight();
+  box.scrollTop = 0;
 }
 
 // Supabase client instance helper dengan sanitasi URL otomatis
@@ -1237,7 +1288,7 @@ async function loadLiveWishes(){
       .not('ucapan', 'is', null)
       .neq('ucapan', '')
       .order('created_at', { ascending: false })
-      .limit(50);
+      .limit(200);
     if(error || !data || data.length === 0) return;
     const liveList = data.map(item => ({
       n: item.nama,
